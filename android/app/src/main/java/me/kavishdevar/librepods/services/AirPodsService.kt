@@ -55,6 +55,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelUuid
+import android.os.PowerManager
 import android.os.UserHandle
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -238,6 +239,15 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     companion object {
         init {
             System.loadLibrary("bluetooth_socket")
+        }
+    }
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_ON -> bleManager.startScanning()
+                Intent.ACTION_SCREEN_OFF -> bleManager.stopScanning()
+            }
         }
     }
 
@@ -794,8 +804,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 //            clearPacketLogs()
 //        }
 
-        CoroutineScope(Dispatchers.IO).launch {
-            bleManager.startScanning()
+        registerReceiver(screenStateReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        })
+        if (getSystemService(PowerManager::class.java).isInteractive) {
+            CoroutineScope(Dispatchers.IO).launch {
+                bleManager.startScanning()
+            }
         }
     }
 
@@ -3124,6 +3140,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         try {
             unregisterReceiver(earReceiver)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        try {
+            unregisterReceiver(screenStateReceiver)
         } catch (e: Exception) {
             e.printStackTrace()
         }

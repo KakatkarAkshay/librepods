@@ -62,7 +62,9 @@ class BLEManager(private val context: Context) {
     )
 
     fun getMostRecentStatus(): AirPodsStatus? {
-        return deviceStatusMap.values.maxByOrNull { it.lastSeen }
+        val staleCutoff = System.currentTimeMillis() - STALE_DEVICE_TIMEOUT_MS
+        return deviceStatusMap.values.filter { it.lastSeen >= staleCutoff }
+            .maxByOrNull { it.lastSeen }
     }
 
     interface AirPodsStatusListener {
@@ -149,7 +151,7 @@ class BLEManager(private val context: Context) {
             mBluetoothLeScanner = btAdapter.bluetoothLeScanner
 
             val scanSettings = ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setScanMode(ScanSettings.SCAN_MODE_BALANCED)
                 .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
                 .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
                 .setNumOfMatches(ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT)
@@ -189,6 +191,7 @@ class BLEManager(private val context: Context) {
             mBluetoothLeScanner?.startScan(listOf(scanFilter), scanSettings, mScanCallback)
             Log.d(TAG, "BLE scanner started successfully")
 
+            cleanupHandler.removeCallbacks(cleanupRunnable)
             cleanupHandler.postDelayed(cleanupRunnable, CLEANUP_INTERVAL_MS)
         } catch (t: Throwable) {
             Log.e(TAG, "Error starting BLE scanner", t)
