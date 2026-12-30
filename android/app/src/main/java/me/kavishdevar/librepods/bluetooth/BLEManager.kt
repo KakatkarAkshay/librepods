@@ -171,7 +171,7 @@ class BLEManager(private val context: Context) {
                 .setManufacturerData(76, manufacturerData, manufacturerDataMask)
                 .build()
 
-            mScanCallback = object : ScanCallback() {
+            val scanCallback = object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, result: ScanResult) {
                     processScanResult(result)
                 }
@@ -188,7 +188,8 @@ class BLEManager(private val context: Context) {
                 }
             }
 
-            mBluetoothLeScanner?.startScan(listOf(scanFilter), scanSettings, mScanCallback)
+            mScanCallback = scanCallback
+            mBluetoothLeScanner?.startScan(listOf(scanFilter), scanSettings, scanCallback)
             Log.d(TAG, "BLE scanner started successfully")
 
             cleanupHandler.removeCallbacks(cleanupRunnable)
